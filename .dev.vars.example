@@ -1,0 +1,8 @@
+# Only for local testing with `npx wrangler dev`. In production set these with `npx wrangler secret put NAME`.
+ADMIN_PASSWORD=change-me
+IG_APP_SECRET=
+IG_ACCESS_TOKEN=
+WEBHOOK_VERIFY_TOKEN=
+# Optional
+IG_USER_ID=
+DM_HOURLY_LIMIT=700

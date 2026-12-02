@@ -1,0 +1,15 @@
+{
+  "name": "zipreply",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Free, self-hosted Instagram comment-to-DM automation on Cloudflare Workers",
+  "license": "MIT",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute zipreply --remote --file schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.151.3"
+  }
+}

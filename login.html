@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZipReply</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="theme-color" content="#0c0c0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ZipReply">
+<style>
+  :root { --bg:#0c0c0d; --panel:#151517; --line:#2a2a2f; --text:#f3f3f4; --dim:#9c9ca6; --accent:#ffd400; --bad:#ff5a5a; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center; background:var(--bg); color:var(--text);
+         font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding:24px 16px; }
+  form { width:100%; max-width:360px; text-align:center; }
+  img { width:88px; height:88px; border-radius:22px; box-shadow:0 10px 40px rgba(255,212,0,.18); }
+  h1 { font-size:24px; margin:18px 0 4px; }
+  p { color:var(--dim); margin:0 0 26px; font-size:14px; }
+  input { width:100%; font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  input:focus { outline:2px solid var(--accent); border-color:transparent; }
+  button { width:100%; margin-top:12px; font:inherit; font-weight:700; border:0; border-radius:12px; padding:14px; background:var(--accent); color:#141414; cursor:pointer; }
+  .err { color:var(--bad); font-size:14px; min-height:20px; margin-top:12px; }
+</style>
+</head>
+<body>
+<form method="post" action="/login">
+  <img src="/icon-192.png" alt="">
+  <h1>ZipReply</h1>
+  <p>Your Instagram DM automations</p>
+  <input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
+  <button type="submit">Log in</button>
+  <div class="err"><!--ERROR--></div>
+</form>
+</body>
+</html>

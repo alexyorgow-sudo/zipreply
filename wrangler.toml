@@ -1,0 +1,17 @@
+name = "zipreply"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+# admin page and icons are bundled into the worker
+rules = [
+  { type = "Text", globs = ["**/*.html"], fallthrough = true },
+  { type = "Data", globs = ["**/*.png"], fallthrough = true },
+]
+
+[triggers]
+crons = ["17 4 * * *", "*/5 * * * *"]   # daily token refresh + cleanup; queue retries every 5 min
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zipreply"
+database_id = "PASTE-YOUR-D1-DATABASE-ID"   # from: npx wrangler d1 create zipreply

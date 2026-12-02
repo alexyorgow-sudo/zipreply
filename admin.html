@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZipReply</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="theme-color" content="#0c0c0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ZipReply">
+<style>
+  :root {
+    --bg:#0c0c0d; --panel:#151517; --panel2:#1c1c1f; --line:#2a2a2f; --text:#f3f3f4; --dim:#9c9ca6;
+    --accent:#ffd400; --accent-ink:#141414; --ok:#3ddc84; --bad:#ff5a5a; --r:14px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+  input, textarea, select { font:inherit; color:var(--text); background:#0f0f11; border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; }
+  textarea { min-height:84px; resize:vertical; }
+  input:focus, textarea:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .wrap { max-width:960px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom)); }
+  .logout { color:var(--dim); font-size:13px; text-decoration:none; margin-left:14px; }
+
+  header { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  header img { width:38px; height:38px; border-radius:10px; }
+  header h1 { font-size:20px; margin:0; letter-spacing:-.01em; }
+  .status { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--dim); font-size:13px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--bad); }
+  .dot.on { background:var(--ok); box-shadow:0 0 10px var(--ok); }
+
+  .tabs { display:flex; gap:6px; margin-bottom:18px; border-bottom:1px solid var(--line); }
+  .tab { padding:10px 14px; color:var(--dim); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab.on { color:var(--text); border-color:var(--accent); }
+
+  .btn { padding:10px 16px; border-radius:10px; background:var(--panel2); border:1px solid var(--line); white-space:nowrap; }
+  .btn:hover { border-color:#3a3a40; }
+  .btn.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; }
+  .btn.ghost { background:none; border-color:transparent; color:var(--dim); }
+  .btn.danger { color:var(--bad); }
+
+  .bar { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .bar h2 { margin:0; font-size:17px; }
+  .bar .btn { margin-left:auto; }
+
+  /* automation list */
+  .auto { display:grid; grid-template-columns:auto 1fr auto auto; gap:16px; align-items:center;
+          background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; margin-bottom:10px; }
+  .auto.off { opacity:.55; }
+  .auto .name { font-weight:700; margin-bottom:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:99px; background:var(--panel2); border:1px solid var(--line); color:var(--dim); }
+  .chip.kw { color:var(--accent); border-color:#4a4210; background:#221f08; }
+  .thumbs { display:flex; }
+  .thumbs img, .thumbs span { width:44px; height:56px; object-fit:cover; border-radius:8px; border:2px solid var(--panel); margin-left:-10px; background:var(--panel2); }
+  .thumbs span { display:grid; place-items:center; font-size:12px; color:var(--dim); }
+  .thumbs :first-child { margin-left:0; }
+  .allposts { width:56px; height:56px; border-radius:10px; display:grid; place-items:center; background:var(--panel2); color:var(--dim); font-size:11px; text-align:center; line-height:1.2; }
+  .stat { text-align:right; min-width:64px; }
+  .stat b { display:block; font-size:20px; }
+  .stat small { color:var(--dim); font-size:12px; }
+  .actions { display:flex; align-items:center; gap:4px; }
+  .empty { text-align:center; padding:60px 20px; color:var(--dim); background:var(--panel); border:1px dashed var(--line); border-radius:var(--r); }
+
+  .switch { position:relative; width:42px; height:24px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; position:absolute; }
+  .switch i { position:absolute; inset:0; border-radius:99px; background:#33333a; transition:.2s; }
+  .switch i::after { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; border-radius:50%; background:#fff; transition:.2s; }
+  .switch input:checked + i { background:var(--accent); }
+  .switch input:checked + i::after { transform:translateX(18px); background:var(--accent-ink); }
+
+  @media (max-width:680px) {
+    .auto { grid-template-columns:1fr auto; }
+    .auto .thumbs, .auto .allposts { grid-column:1; grid-row:2; }
+    .auto .stat { grid-column:2; grid-row:2; }
+    .auto .actions { grid-column:2; grid-row:1; }
+  }
+
+  /* editor */
+  .editor { display:none; }
+  .editor.open { display:block; }
+  .list.hidden { display:none; }
+  .ed-grid { max-width:680px; margin:0 auto; }
+  .step { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin-bottom:12px; }
+  .step h3 { margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:10px; }
+  .step h3 .n { width:24px; height:24px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font-size:13px; display:grid; place-items:center; flex:none; }
+  .step p.sub { margin:0 0 14px 34px; color:var(--dim); font-size:13px; }
+  .step .body { margin-left:34px; }
+  @media (max-width:520px) { .step .body, .step p.sub { margin-left:0; } }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .opt { text-align:left; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--panel2); }
+  .opt b { display:block; font-size:14px; }
+  .opt small { color:var(--dim); font-size:12px; }
+  .opt.on { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  .opt[disabled] { opacity:.4; cursor:not-allowed; }
+  label.lbl { display:block; font-size:12px; color:var(--dim); margin:12px 0 6px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .hint { font-size:12px; color:var(--dim); margin-top:6px; }
+  .toggle-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .toggle-row + .toggle-row { margin-top:12px; }
+  .toggle-row span small { display:block; color:var(--dim); font-size:12px; }
+  .sub-box { margin-top:12px; padding-top:4px; }
+  .reply-fields { display:grid; gap:8px; }
+  .reply-row { display:flex; align-items:center; gap:8px; }
+  .reply-row .num { width:22px; color:var(--dim); font-size:13px; text-align:center; flex:none; }
+  .reply-row .x { color:var(--dim); padding:6px 8px; flex:none; }
+  .reply-row .x:hover { color:var(--bad); }
+  .hidden { display:none !important; }
+
+  .kw-box { display:flex; flex-wrap:wrap; gap:6px; padding:8px; border:1px solid var(--line); border-radius:10px; background:#0f0f11; }
+  .kw-box input { border:0; padding:4px; width:auto; flex:1; min-width:120px; background:none; }
+  .kw-box input:focus { outline:none; }
+  .kw-box .chip { display:flex; align-items:center; gap:4px; font-size:13px; }
+  .kw-box .chip button { color:var(--dim); padding:0 2px; }
+
+  .posts { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; max-height:460px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:2px; }
+  /* phones: no scroll box inside the page (iOS draws it over the save bar); the grid just grows */
+  @media (max-width:520px) { .posts { grid-template-columns:repeat(3, 1fr); max-height:none; overflow:visible; } }
+  /* padding-top keeps every tile 4:5 (Safari ignores aspect-ratio on buttons inside a scrolling grid) */
+  .post { position:relative; display:block; width:100%; height:auto; padding:0; margin:0; border-radius:10px; overflow:hidden; border:2px solid transparent; background:var(--panel2); -webkit-appearance:none; appearance:none; }
+  .post::before { content:""; display:block; padding-top:125%; }
+  .post img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .post .tag { position:absolute; left:6px; bottom:6px; font-size:10px; background:rgba(0,0,0,.65); padding:2px 6px; border-radius:6px; white-space:nowrap; max-width:calc(100% - 12px); overflow:hidden; text-overflow:ellipsis; }
+  .post .check { position:absolute; right:6px; top:6px; width:22px; height:22px; border-radius:50%; border:2px solid #fff; background:rgba(0,0,0,.35); display:grid; place-items:center; font-size:13px; color:transparent; }
+  .post.on { border-color:var(--accent); }
+  .post.on .check { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:800; }
+  .post.on img { opacity:.8; }
+
+  .preview { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:14px; }
+  .preview .ph { display:flex; align-items:center; gap:8px; margin-bottom:12px; font-weight:700; font-size:14px; }
+  .preview .ph small { margin-left:auto; color:var(--dim); font-weight:400; font-size:12px; }
+
+  /* Instagram DM look-alike */
+  .ig { background:#000; border:1px solid #262626; border-radius:26px; overflow:hidden; color:#f5f5f5;
+        font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .ig-head { display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid #1c1c1c; }
+  .ig-head .back { font-size:28px; line-height:22px; height:24px; color:#f5f5f5; margin-right:2px; }
+  .ig-av { width:32px; height:32px; border-radius:50%; object-fit:cover; background:#222; flex:none; }
+  .ig-name { line-height:1.2; min-width:0; }
+  .ig-name b { display:block; font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ig-name small { color:#a8a8a8; font-size:12px; }
+  .ig-head .icons { margin-left:auto; display:flex; gap:16px; color:#f5f5f5; }
+  .ig-body { padding:12px 12px 6px; display:flex; flex-direction:column; gap:3px; }
+  .ig-time { text-align:center; color:#a8a8a8; font-size:11px; margin:0 0 10px; }
+  .ig-ctx { color:#a8a8a8; font-size:12px; margin:0 0 4px 36px; }
+  .ig-quote { margin:0 0 6px 36px; border-left:3px solid #3a3a3a; padding:1px 9px; color:#d4d4d4; font-size:13px; max-width:72%; word-break:break-word; }
+  .ig-row { display:flex; align-items:flex-end; gap:8px; }
+  .ig-row.new { margin-top:10px; }
+  .ig-row.them { justify-content:flex-end; }
+  .ig-row .ig-av { width:28px; height:28px; }
+  .ig-b { background:#262626; padding:9px 13px; border-radius:20px; font-size:14px; line-height:1.35; max-width:76%; white-space:pre-wrap; word-break:break-word; }
+  .ig-row.them .ig-b { background:linear-gradient(160deg, #a334fa 0%, #6e47f6 55%, #3a6cf6 100%); color:#fff; }
+  .ig-card { background:#262626; border-radius:20px; max-width:76%; overflow:hidden; font-size:14px; }
+  .ig-card .t { padding:10px 13px; white-space:pre-wrap; word-break:break-word; line-height:1.35; }
+  .ig-card .bt { border-top:1px solid #383838; padding:10px; text-align:center; font-weight:600; }
+  .ig-seen { text-align:right; color:#a8a8a8; font-size:11px; margin:2px 2px 0; }
+  .ig-compose { margin:8px 10px 12px; display:flex; align-items:center; gap:10px; background:#262626; border-radius:24px; padding:6px 14px 6px 6px; color:#a8a8a8; font-size:14px; }
+  .ig-compose .cam { width:30px; height:30px; border-radius:50%; background:#3797f0; display:grid; place-items:center; color:#fff; flex:none; }
+  .ig-compose .icons { margin-left:auto; display:flex; gap:14px; color:#f5f5f5; }
+  .ig-comments { background:#000; border:1px solid #262626; border-radius:18px; padding:12px; margin-bottom:10px; font-size:13px; color:#f5f5f5;
+                 font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .ig-comments .lbl { color:#a8a8a8; font-size:11px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:8px; }
+  .ig-c { display:flex; gap:9px; align-items:flex-start; }
+  .ig-c.reply { margin:10px 0 0 34px; }
+  .ig-c .ig-av { width:26px; height:26px; }
+  .ig-c b { font-weight:600; margin-right:5px; }
+  .ig-c small { display:block; color:#a8a8a8; font-size:11px; margin-top:2px; }
+  .them-av { width:26px; height:26px; border-radius:50%; flex:none; background:linear-gradient(135deg, #f9ce34, #ee2a7b, #6228d7); display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; }
+  .ig-note { color:var(--dim); font-size:12px; margin:10px 4px 0; text-align:center; line-height:1.4; }
+
+  /* preview pop-up */
+  .modal { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:16px;
+           background:rgba(0,0,0,.72); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  .modal.open { display:flex; }
+  .modal-card { width:100%; max-width:410px; max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); display:flex; flex-direction:column;
+                background:var(--panel); border:1px solid var(--line); border-radius:24px; overflow:hidden; }
+  .modal-head { padding:16px 18px 12px; }
+  .modal-head b { display:block; font-size:17px; }
+  .modal-head span { color:var(--dim); font-size:13px; }
+  .modal-body { padding:0 14px 4px; overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1; }
+  .modal-actions { display:flex; gap:10px; padding:14px; padding-bottom:calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+  .modal-actions .btn { flex:1; padding:13px; }
+  .comment { font-size:13px; color:var(--dim); }
+  .comment b { color:var(--text); }
+
+  /* pinned to the bottom of the screen while editing */
+  .savebar { position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; gap:10px; justify-content:flex-end; align-items:center;
+             padding:12px max(16px, calc((100% - 680px) / 2)) calc(12px + env(safe-area-inset-bottom));
+             background:rgba(12,12,13,.94); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-top:1px solid var(--line);
+             transform:translateZ(0); }
+  .editor.open { padding-bottom:110px; }
+  .savebar .msgtxt { margin-right:auto; color:var(--bad); font-size:13px; }
+
+  pre.log { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px; max-height:520px; overflow:auto; font:12px/1.6 ui-monospace, Consolas, monospace; color:var(--dim); white-space:pre-wrap; word-break:break-word; }
+  a { color:var(--accent); }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--accent); color:var(--accent-ink); font-weight:700; padding:10px 18px; border-radius:99px; opacity:0; transition:.25s; pointer-events:none; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/icon.png" alt="">
+    <h1>ZipReply</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">connecting…</span><a class="logout" href="/logout">Log out</a></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="autos">Automations</button>
+    <button class="tab" data-tab="activity">Activity</button>
+  </nav>
+
+  <!-- Automations list -->
+  <section id="autos" class="list">
+    <div class="bar">
+      <h2>Automations</h2>
+      <button class="btn primary" id="newBtn">+ New automation</button>
+    </div>
+    <div id="autoList"></div>
+  </section>
+
+  <!-- Activity -->
+  <section id="activity" class="hidden">
+    <div class="bar"><h2>Activity</h2><a class="btn" href="/api/leads.csv" style="margin-left:auto;text-decoration:none;color:var(--text)">Download leads (CSV)</a></div>
+    <pre class="log" id="log">…</pre>
+  </section>
+
+  <!-- Editor -->
+  <section id="editor" class="editor">
+    <div class="bar">
+      <button class="btn ghost" id="backBtn">← Back</button>
+      <input id="f-name" placeholder="Automation name" style="max-width:360px;font-weight:700">
+    </div>
+    <div class="ed-grid">
+      <div>
+        <div class="step">
+          <h3><span class="n">1</span>When someone…</h3>
+          <p class="sub">Choose what starts this automation.</p>
+          <div class="body">
+            <div class="opts" id="o-on">
+              <button class="opt" data-v="comment"><b>Comments</b><small>on a post or reel</small></button>
+              <button class="opt" data-v="dm"><b>Sends a DM</b><small>to your account</small></button>
+              <button class="opt" data-v="both" style="grid-column:span 2"><b>Comments or sends a DM</b><small>either one triggers it</small></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="step" id="s-posts">
+          <h3><span class="n">2</span>On which posts?</h3>
+          <p class="sub">Run it everywhere, or only on the reels you pick.</p>
+          <div class="body">
+            <div class="opts" id="o-posts">
+              <button class="opt" data-v="all"><b>Any post or reel</b><small>including future ones</small></button>
+              <button class="opt" data-v="some"><b>Specific posts</b><small>pick below</small></button>
+            </div>
+            <div id="postPicker" class="hidden">
+              <div class="posts" id="posts"><div class="hint">Loading your posts…</div></div>
+              <div class="hint" id="postCount"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <h3><span class="n">3</span>And the message has…</h3>
+          <p class="sub">Trigger on a keyword, or on any comment at all.</p>
+          <div class="body">
+            <div class="opts" id="o-match">
+              <button class="opt" data-v="keyword"><b>A specific word</b><small>e.g. GUIDE, LINK</small></button>
+              <button class="opt" data-v="any"><b>Any word</b><small>every comment triggers it</small></button>
+            </div>
+            <div id="kwArea">
+              <div class="kw-box" id="kwBox"><input id="kwInput" placeholder="Type a word, press Enter"></div>
+              <div class="toggle-row" style="margin-top:12px">
+                <span>Exact match only<small>Off: "send me the guide pls" matches GUIDE. On: the message must be just the word.</small></span>
+                <label class="switch"><input type="checkbox" id="f-exact"><i></i></label>
+              </div>
+            </div>
+            <div class="hint hidden" id="anyNote">"Any word" only applies to comments, so it won't answer every DM you get.</div>
+          </div>
+        </div>
+
+        <div class="step">
+          <h3><span class="n">4</span>Send them this DM</h3>
+          <p class="sub">The message they get with your link. Line breaks are kept.</p>
+          <div class="body">
+            <textarea id="f-dm" maxlength="600" placeholder="Hey {username}! Here's the guide 👇"></textarea>
+            <div class="hint">{username} is replaced with their handle. <span id="dmCount"></span></div>
+            <div class="row2">
+              <div><label class="lbl">Button text</label><input id="f-btitle" maxlength="20" placeholder="Get the guide"></div>
+              <div><label class="lbl">Button link</label><input id="f-burl" placeholder="https://"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <h3><span class="n">5</span>Extras</h3>
+          <div class="body" style="margin-top:12px">
+            <div class="toggle-row">
+              <span>Reply to the comment publicly<small>Shows people the bot works, and pushes the post in the algorithm.</small></span>
+              <label class="switch"><input type="checkbox" id="f-reply-on"><i></i></label>
+            </div>
+            <div class="sub-box hidden" id="replyBox">
+              <div id="replyFields" class="reply-fields"></div>
+              <button class="btn ghost" id="addReply" style="padding-left:0">+ Add another reply</button>
+              <div class="hint">Each comment gets one of these at random, so the replies don't all look the same.</div>
+            </div>
+
+            <div class="toggle-row">
+              <span>Followers only<small>Non-followers are asked to follow first, then tap a button to get the link.</small></span>
+              <label class="switch"><input type="checkbox" id="f-follow"><i></i></label>
+            </div>
+            <div class="sub-box hidden" id="followBox">
+              <div class="row2">
+                <div><label class="lbl">First message</label><input id="f-opener" placeholder="Hey {username}! Tap below and I'll send it 👇"></div>
+                <div><label class="lbl">Its button</label><input id="f-openerbtn" maxlength="20" placeholder="Send it"></div>
+              </div>
+              <label class="lbl">If they don't follow yet</label>
+              <input id="f-notfollow" placeholder="Follow me first, then tap below 🙏">
+            </div>
+
+            <div class="toggle-row">
+              <span>Once per person<small>Someone who comments again doesn't get the DM again.</small></span>
+              <label class="switch"><input type="checkbox" id="f-once"><i></i></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="savebar">
+          <span class="msgtxt" id="edErr"></span>
+          <button class="btn danger" id="delBtn">Delete</button>
+          <button class="btn" id="cancelBtn">Cancel</button>
+          <button class="btn primary" id="saveBtn">Save automation</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="modal" id="pvModal" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-head"><b>Check it before it goes live</b><span id="pvSummary"></span></div>
+    <div class="modal-body" id="pvModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn" id="pvEdit">Keep editing</button>
+      <button class="btn primary" id="pvLive">Go live 🚀</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = (p) => location.origin + p;
+// Session expired or logged out elsewhere: go to the login screen.
+const _fetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+  const res = await _fetch(...args);
+  if (res.status === 401 && location.pathname === "/") location.href = "/login";
+  return res;
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const lines = (s) => String(s || "").split("\n").map((x) => x.trim()).filter(Boolean);
+const uid = () => Math.random().toString(16).slice(2, 10);
+
+let rules = [], media = [], sent = {}, editing = null, draft = null;
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1800); }
+
+// ---------- tabs ----------
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+  closeEditor();
+  $("autos").classList.toggle("hidden", t.dataset.tab !== "autos");
+  $("activity").classList.toggle("hidden", t.dataset.tab !== "activity");
+});
+
+// ---------- list ----------
+function thumb(m) { return m ? (m.thumbnail_url || m.media_url) : ""; }
+function renderList() {
+  const box = $("autoList");
+  if (!rules.length) {
+    box.innerHTML = `<div class="empty"><b style="color:var(--text)">No automations yet</b><br>Create one to DM people who comment on your reels.</div>`;
+    return;
+  }
+  box.innerHTML = "";
+  rules.forEach((r) => {
+    const posts = (r.post_ids || []).map((id) => media.find((m) => m.id === id));
+    const trig = r.on === "dm" ? "DM" : r.on === "comment" ? "Comment" : "Comment or DM";
+    const words = r.match === "any" ? `<span class="chip kw">any word</span>` : (r.keywords || []).map((k) => `<span class="chip kw">${esc(k)}</span>`).join("");
+    const visual = r.on === "dm" ? `<div class="allposts">DMs</div>`
+      : posts.length ? `<div class="thumbs">${posts.slice(0, 3).map((m) => m && thumb(m) ? `<img src="${esc(thumb(m))}" alt="">` : `<span>post</span>`).join("")}${posts.length > 3 ? `<span>+${posts.length - 3}</span>` : ""}</div>`
+      : `<div class="allposts">All posts</div>`;
+    const el = document.createElement("div");
+    el.className = "auto" + (r.enabled === false ? " off" : "");
+    el.innerHTML = `
+      ${visual}
+      <div>
+        <div class="name">${esc(r.name)}</div>
+        <div class="chips"><span class="chip">${trig}</span>${words}${r.require_follow ? `<span class="chip">followers only</span>` : ""}</div>
+      </div>
+      <div class="stat"><b>${sent[r.id] || 0}</b><small>DMs sent</small></div>
+      <div class="actions">
+        <label class="switch" title="On / off"><input type="checkbox" ${r.enabled !== false ? "checked" : ""}><i></i></label>
+        <button class="btn ghost" data-edit>Edit</button>
+      </div>`;
+    el.querySelector("input").onchange = async (e) => { r.enabled = e.target.checked; el.classList.toggle("off", !r.enabled); await persist(r.enabled ? "Turned on" : "Turned off"); };
+    el.querySelector("[data-edit]").onclick = () => openEditor(r);
+    box.appendChild(el);
+  });
+}
+
+// ---------- editor ----------
+function pickOpt(groupId, value) {
+  document.querySelectorAll(`#${groupId} .opt`).forEach((o) => o.classList.toggle("on", o.dataset.v === value));
+}
+function bindOpts(groupId, key) {
+  document.querySelectorAll(`#${groupId} .opt`).forEach((o) => o.onclick = () => { if (o.disabled) return; draft[key] = o.dataset.v; syncEditor(); });
+}
+
+function openEditor(rule) {
+  editing = rule;
+  const r = rule || { name: "New automation", enabled: true, on: "comment", match: "keyword", keywords: [], post_ids: [], dm: ["Hey {username}! Here you go 👇"], comment_reply: ["Sent you a DM 📩", "Check your DMs 🔥", "Just sent it 👀"], once_per_user: true };
+  draft = {
+    ...r,
+    keywords: [...(r.keywords || [])],
+    post_ids: [...(r.post_ids || [])],
+    postsMode: r.post_ids?.length ? "some" : "all",
+    matchMode: r.match === "any" ? "any" : "keyword",
+  };
+  $("f-name").value = r.name || "";
+  $("f-exact").checked = r.match === "exact";
+  // One DM per automation. Older automations with several versions keep the first one.
+  $("f-dm").value = (Array.isArray(r.dm) ? r.dm[0] : r.dm) || "";
+  $("f-btitle").value = r.button?.title || "";
+  $("f-burl").value = r.button?.url || "";
+  $("f-reply-on").checked = !!(r.comment_reply && r.comment_reply.length);
+  renderReplies(r.comment_reply || []);
+  $("f-follow").checked = !!r.require_follow;
+  $("f-opener").value = r.opener_text || "";
+  $("f-openerbtn").value = r.opener_button || "";
+  $("f-notfollow").value = r.not_following_text || "";
+  $("f-once").checked = r.once_per_user !== false;
+  $("delBtn").classList.toggle("hidden", !rule);
+  $("edErr").textContent = "";
+  $("autos").classList.add("hidden");
+  $("editor").classList.add("open");
+  window.scrollTo(0, 0);
+  renderPosts();
+  syncEditor();
+}
+function closeEditor() { $("editor").classList.remove("open"); $("autos").classList.remove("hidden"); editing = draft = null; }
+
+function syncEditor() {
+  if (!draft) return;
+  pickOpt("o-on", draft.on);
+  pickOpt("o-posts", draft.postsMode);
+  pickOpt("o-match", draft.matchMode);
+  // "Any word" can't be used for DM-only automations
+  const anyBtn = document.querySelector('#o-match [data-v="any"]');
+  anyBtn.disabled = draft.on === "dm";
+  if (draft.on === "dm" && draft.matchMode === "any") { draft.matchMode = "keyword"; pickOpt("o-match", "keyword"); }
+  $("s-posts").classList.toggle("hidden", draft.on === "dm");
+  $("postPicker").classList.toggle("hidden", draft.postsMode !== "some");
+  $("kwArea").classList.toggle("hidden", draft.matchMode === "any");
+  $("anyNote").classList.toggle("hidden", !(draft.matchMode === "any" && draft.on === "both"));
+  $("replyBox").classList.toggle("hidden", !$("f-reply-on").checked);
+  $("followBox").classList.toggle("hidden", !$("f-follow").checked);
+  renderKeywords();
+  $("postCount").textContent = draft.post_ids.length ? `${draft.post_ids.length} selected` : "Nothing selected yet";
+  document.querySelectorAll(".post").forEach((p) => p.classList.toggle("on", draft.post_ids.includes(p.dataset.id)));
+  renderPreview();
+}
+
+function renderKeywords() {
+  const box = $("kwBox"), input = $("kwInput");
+  box.querySelectorAll(".chip").forEach((c) => c.remove());
+  draft.keywords.forEach((k, i) => {
+    const c = document.createElement("span");
+    c.className = "chip kw";
+    c.innerHTML = `${esc(k)}<button title="Remove">×</button>`;
+    c.querySelector("button").onclick = () => { draft.keywords.splice(i, 1); syncEditor(); };
+    box.insertBefore(c, input);
+  });
+}
+function addKeyword() {
+  const v = $("kwInput").value.replace(/,/g, " ").trim();
+  if (v && !draft.keywords.some((k) => k.toLowerCase() === v.toLowerCase())) draft.keywords.push(v);
+  $("kwInput").value = "";
+  syncEditor();
+}
+$("kwInput").onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addKeyword(); }
+  if (e.key === "Backspace" && !e.target.value && draft.keywords.length) { draft.keywords.pop(); syncEditor(); }
+};
+$("kwInput").onblur = () => $("kwInput").value.trim() && addKeyword();
+$("kwBox").onclick = () => $("kwInput").focus();
+
+function renderPosts() {
+  const box = $("posts");
+  if (!media.length) { box.innerHTML = `<div class="hint">${mediaError || "No posts found."}</div>`; return; }
+  box.innerHTML = "";
+  media.forEach((m) => {
+    const el = document.createElement("button");
+    el.className = "post";
+    el.dataset.id = m.id;
+    el.title = (m.caption || "").slice(0, 120);
+    const kind = m.media_product_type === "AD" ? "Ad" : m.media_product_type === "REELS" ? "Reel" : m.media_type === "CAROUSEL_ALBUM" ? "Carousel" : m.media_type === "VIDEO" ? "Video" : "Post";
+    el.innerHTML = `${thumb(m) ? `<img loading="lazy" src="${esc(thumb(m))}" alt="">` : ""}<span class="tag">${kind} · ${new Date(m.timestamp).toLocaleDateString("en", { month: "short", day: "numeric" })}</span><span class="check">✓</span>`;
+    el.onclick = () => {
+      const i = draft.post_ids.indexOf(m.id);
+      i >= 0 ? draft.post_ids.splice(i, 1) : draft.post_ids.push(m.id);
+      syncEditor();
+    };
+    box.appendChild(el);
+  });
+}
+
+// Public replies: one text field each, always at least 3.
+const REPLY_HINTS = ["Sent you a DM 📩", "Check your DMs 🔥", "Just sent it 👀"];
+function replyValues() {
+  return [...document.querySelectorAll("#replyFields input")].map((i) => i.value.trim()).filter(Boolean);
+}
+function renderReplies(values) {
+  const box = $("replyFields");
+  box.innerHTML = "";
+  const list = [...values];
+  while (list.length < 3) list.push("");
+  list.forEach((v) => addReplyField(v));
+}
+function addReplyField(value = "") {
+  const box = $("replyFields");
+  const row = document.createElement("div");
+  row.className = "reply-row";
+  row.innerHTML = `<span class="num"></span><input maxlength="300"><button class="x" title="Remove">×</button>`;
+  const input = row.querySelector("input");
+  input.value = value;
+  input.oninput = renderPreview;
+  row.querySelector(".x").onclick = () => {
+    if (box.children.length > 1) row.remove(); else input.value = "";
+    numberReplies(); renderPreview();
+  };
+  box.appendChild(row);
+  numberReplies();
+  return input;
+}
+function numberReplies() {
+  [...$("replyFields").children].forEach((row, i) => {
+    row.querySelector(".num").textContent = i + 1;
+    row.querySelector("input").placeholder = REPLY_HINTS[i] || "Another reply";
+  });
+}
+$("addReply").onclick = () => addReplyField().focus();
+
+// ---------- preview (looks like an Instagram DM) ----------
+let profile = { username: "", picture: "" };
+const ICONS = {
+  phone: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+  video: '<svg width="24" height="22" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="15" height="12" rx="3"/><path d="m17 10 6-3v10l-6-3"/></svg>',
+  cam: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  mic: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  img: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+};
+
+// Builds what the follower sees: the comment section (if public replies are on) and the DM chat.
+function chatHTML(r) {
+  const them = "yourfollower";
+  const me = profile.username || "yourhandle";
+  const av = esc(profile.picture || "/icon-192.png");
+  const u = (s) => esc(String(s || "").replace(/\{username\}/g, them));
+  const isDM = r.on === "dm";
+  const word = r.match === "any" ? "this is fire 🔥" : (r.keywords[0] || "GUIDE");
+  const row = (cls, inner) => `<div class="ig-row ${cls}">${inner}</div>`;
+  const mine = (inner, first) => row(first ? "" : "new", `<img class="ig-av" src="${av}" alt="">${inner}`);
+  const bubble = (text) => `<div class="ig-b">${u(text)}</div>`;
+  const theirs = (text) => row("them new", `<div class="ig-b">${esc(text)}</div>`);
+  const block = (text, btn) => `<div class="ig-card"><div class="t">${u(text)}</div>${btn ? `<div class="bt">${esc(btn)}</div>` : ""}</div>`;
+  const card = block(r.dm[0] || "…", r.button?.title);
+  let out = "";
+
+  if (!isDM && r.comment_reply.length) {
+    out += `<div class="ig-comments"><div class="lbl">Under the reel</div>
+      <div class="ig-c"><span class="them-av">Y</span><div><b>${them}</b>${esc(word)}<small>Just now · Reply</small></div></div>
+      <div class="ig-c reply"><img class="ig-av" src="${av}" alt=""><div><b>${esc(me)}</b>${u(r.comment_reply[0])}<small>Just now · Reply</small></div></div></div>`;
+  }
+
+  let chat = `<div class="ig-time">Today ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>`;
+  if (isDM) chat += theirs(word);
+  else chat += `<div class="ig-ctx">Replied to your comment</div><div class="ig-quote">${esc(word)}</div>`;
+  const first = !isDM; // first bubble sits right under the "replied to your comment" quote
+  if (r.require_follow) {
+    // The follow-gate path: first DM, they tap, "follow first", they tap again, then the link.
+    chat += mine(block(r.opener_text || "Hey {username}! Tap below and I'll send it over 👇", r.opener_button || "Send it"), first);
+    chat += theirs(r.opener_button || "Send it");
+    chat += mine(block(r.not_following_text || "Follow me first, then tap below 🙏", "I followed ✅"));
+    chat += theirs("I followed ✅");
+    chat += mine(card);
+  } else {
+    chat += mine(card, first);
+  }
+  chat += `<div class="ig-seen">Seen</div>`;
+
+  out += `<div class="ig">
+    <div class="ig-head"><span class="back">‹</span><img class="ig-av" src="${av}" alt="">
+      <div class="ig-name"><b>${esc(me)}</b><small>Instagram</small></div>
+      <div class="icons">${ICONS.phone}${ICONS.video}</div></div>
+    <div class="ig-body">${chat}</div>
+    <div class="ig-compose"><span class="cam">${ICONS.cam}</span>Message…<span class="icons">${ICONS.mic}${ICONS.img}</span></div>
+  </div>`;
+
+  const notes = [];
+  if (r.require_follow) notes.push("Shown for someone who doesn't follow you yet. Followers get the link right after their first tap.");
+  if (!isDM && r.comment_reply.length > 1) notes.push(`The public reply is one of ${r.comment_reply.length} versions.`);
+  if (notes.length) out += `<div class="ig-note">${notes.map(esc).join("<br>")}</div>`;
+  return out;
+}
+
+// The preview only shows in the pop-up after Save; while editing, just keep the DM counter current.
+function renderPreview() {
+  if (!draft) return;
+  const n = $("f-dm").value.length;
+  $("dmCount").textContent = n > 450 ? `${n}/600` : "";
+}
+
+function summary(r) {
+  const what = r.match === "any" ? "any comment" : `“${r.keywords.join("”, “")}”`;
+  if (r.on === "dm") return `Runs when someone DMs you ${what}`;
+  const where = r.post_ids.length ? `${r.post_ids.length} selected ${r.post_ids.length === 1 ? "post" : "posts"}` : "any post or reel";
+  return `Runs on ${r.match === "any" ? "any comment" : `comments with ${what}`} on ${where}${r.on === "both" ? ", or a DM with it" : ""}`;
+}
+
+["f-dm", "f-btitle", "f-burl", "f-opener", "f-openerbtn"].forEach((id) => $(id).oninput = renderPreview);
+["f-reply-on", "f-follow", "f-once"].forEach((id) => $(id).onchange = syncEditor);
+$("f-notfollow").oninput = renderPreview;
+bindOpts("o-on", "on"); bindOpts("o-posts", "postsMode"); bindOpts("o-match", "matchMode");
+$("o-posts").addEventListener("click", () => { if (draft.postsMode === "all") draft.post_ids = []; syncEditor(); });
+
+function collect() {
+  const d = draft;
+  const r = {
+    id: editing?.id || uid(),
+    name: $("f-name").value.trim() || "Untitled automation",
+    enabled: editing ? editing.enabled !== false : true,
+    on: d.on,
+    match: d.matchMode === "any" ? "any" : $("f-exact").checked ? "exact" : "contains",
+    keywords: d.matchMode === "any" ? [] : d.keywords,
+    post_ids: d.on === "dm" || d.postsMode === "all" ? [] : d.post_ids,
+    dm: $("f-dm").value.trim() ? [$("f-dm").value.trim()] : [],
+    comment_reply: $("f-reply-on").checked ? replyValues() : [],
+    require_follow: $("f-follow").checked,
+    opener_text: $("f-opener").value.trim(),
+    opener_button: $("f-openerbtn").value.trim(),
+    not_following_text: $("f-notfollow").value.trim(),
+    once_per_user: $("f-once").checked,
+  };
+  const u = $("f-burl").value.trim();
+  if (u) r.button = { title: $("f-btitle").value.trim() || "Open", url: u };
+  return r;
+}
+function validate(r) {
+  if (r.match !== "any" && !r.keywords.length) return "Add at least one keyword, or choose \"Any word\".";
+  if (r.on !== "dm" && draft.postsMode === "some" && !r.post_ids.length) return "Pick at least one post, or choose \"Any post or reel\".";
+  if (!r.dm.length) return "Write the DM text.";
+  if (r.button && !/^https?:\/\//i.test(r.button.url)) return "The button link must start with https://";
+  return "";
+}
+
+// Save opens the preview pop-up; "Go live" is what actually saves it and switches it on.
+let pending = null;
+$("saveBtn").onclick = () => {
+  if ($("kwInput").value.trim()) addKeyword();
+  const r = collect(), err = validate(r);
+  if (err) { $("edErr").textContent = err; return; }
+  $("edErr").textContent = "";
+  pending = r;
+  $("pvSummary").textContent = summary(r);
+  $("pvModalBody").innerHTML = chatHTML(r);
+  $("pvModal").classList.add("open");
+  $("pvModalBody").scrollTop = 0;
+};
+function closeModal() { $("pvModal").classList.remove("open"); pending = null; }
+$("pvEdit").onclick = closeModal;
+$("pvModal").onclick = (e) => { if (e.target === $("pvModal")) closeModal(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pending) closeModal(); });
+$("pvLive").onclick = async () => {
+  if (!pending) return;
+  const r = { ...pending, enabled: true };
+  const i = rules.findIndex((x) => x.id === r.id);
+  i >= 0 ? (rules[i] = r) : rules.unshift(r);
+  $("pvLive").disabled = true;
+  const ok = await persist("Live ✓");
+  $("pvLive").disabled = false;
+  if (ok) { closeModal(); closeEditor(); renderList(); }
+};
+$("delBtn").onclick = async () => {
+  if (!editing || !confirm(`Delete "${editing.name}"?`)) return;
+  rules = rules.filter((x) => x.id !== editing.id);
+  if (await persist("Deleted")) { closeEditor(); renderList(); }
+};
+$("cancelBtn").onclick = $("backBtn").onclick = () => { closeEditor(); renderList(); };
+$("newBtn").onclick = () => openEditor(null);
+
+async function persist(msg) {
+  const res = await fetch(api("/api/rules"), { method: "PUT", body: JSON.stringify({ rules }) });
+  if (!res.ok) { toast("Error: " + (await res.text())); return false; }
+  toast(msg); return true;
+}
+
+// ---------- data ----------
+let mediaError = "";
+async function refreshActivity() {
+  try {
+    const a = await (await fetch(api("/api/activity"))).json();
+    $("log").textContent = a.lines.join("\n") || "No activity yet.";
+    sent = a.sent || {};
+    $("dot").classList.toggle("on", a.connected);
+    $("statusTxt").textContent = a.connected
+      ? `Live · ${a.leads} lead${a.leads === 1 ? "" : "s"} · ${a.lastHour ?? 0}/${a.limit ?? 700} comment DMs this hour${a.queued ? ` · ${a.queued} queued` : ""}`
+      : "Instagram not connected";
+    if (!draft) renderList();
+  } catch { $("statusTxt").textContent = "Bot offline"; $("dot").classList.remove("on"); }
+}
+
+(async () => {
+  rules = (await (await fetch(api("/api/rules"))).json()).rules;
+  fetch(api("/api/profile")).then((r) => (r.ok ? r.json() : null)).then((p) => { if (p) { profile = p; renderPreview(); } }).catch(() => {});
+  renderList();
+  refreshActivity();
+  setInterval(refreshActivity, 5000);
+  try {
+    const res = await fetch(api("/api/media"));
+    if (res.ok) media = await res.json(); else mediaError = "Couldn't load posts: " + (await res.text());
+  } catch (e) { mediaError = "Couldn't load posts."; }
+  if (!draft) renderList(); else renderPosts(), syncEditor();
+})();
+</script>
+</body>
+</html>
